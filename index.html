@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sayyoralar — 3D Interaktiv Kosmik Globus va Quyosh Sistemasi</title>
+  
+  <!-- Shriftlar -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Maxsus Uslublar -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Three.js va Globe.gl 3D Kutubxonalari -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/globe.gl@2.32.1/dist/globe.gl.min.js"></script>
+</head>
+<body>
+
+  <!-- KINEMATIK TO'LIQ 3D TOMOSHA CHIQISH TUGMASI -->
+  <div class="cinema-exit-pill" id="cinema-exit-pill" style="display:none;">
+    <span id="cinema-badge-text">🎥 3D Kinematik Ko'rinish</span>
+    <button id="btn-exit-cinema">✕ Panellarni Qaytarish</button>
+  </div>
+
+  <!-- 3D Globus Render Konteyneri -->
+  <div id="globe-canvas-container"></div>
+
+  <!-- Quyosh sistemasi sayyoralari ustiga borganda chiqadigan suzuvchi oyna -->
+  <div class="solar-hover-tooltip" id="solar-hover-tooltip" style="display:none;"></div>
+
+  <!-- YAGONA YUQORI HUD TIZIMI -->
+  <header class="app-hud-top">
+    <!-- 1-qator: Logotip, Rejimlar, Amallar -->
+    <div class="hud-main-row">
+      <div class="logo-badge">
+        <span class="logo-icon">🪐</span>
+        <div>
+          <h1 class="logo-title">SAYYORALAR</h1>
+          <span class="logo-tag" id="logo-tag-text">3D Kosmik Portal</span>
+        </div>
+      </div>
+
+      <!-- 4 XIL TANLASH VA KO'RISH IMKONIYATI -->
+      <nav class="mode-selector">
+        <button class="mode-btn active" data-mode="explorer">
+          <span>🌐</span> <span id="mode-lbl-explorer">1. Erkin Globus</span>
+        </button>
+        <button class="mode-btn" data-mode="filter">
+          <span>🗺️</span> <span id="mode-lbl-filter">2. Qit'alar & Filtrlar</span>
+        </button>
+        <button class="mode-btn" data-mode="quiz">
+          <span>🎯</span> <span id="mode-lbl-quiz">3. Viktorina & Tasodif</span>
+        </button>
+        <button class="mode-btn" data-mode="solar">
+          <span>🪐</span> <span id="mode-lbl-solar">4. 3D Quyosh Sistemasi</span>
+        </button>
+      </nav>
+
+      <!-- O'ng Tomon Amallar (Tillar, Tun/Kun, Yangiliklar, Kinematik, Tasodif, Masofa) -->
+      <div class="header-actions">
+        <div class="lang-switcher" id="lang-switcher" title="Tilni tanlash / Language / Язык">
+          <button class="lang-btn active" data-lang="uz">UZ</button>
+          <button class="lang-btn" data-lang="ru">RU</button>
+          <button class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <button class="action-btn" id="btn-theme-toggle" title="Tun / Kun rejimi">🌙</button>
+        <button class="action-btn action-btn-live" id="btn-live-news" title="Oxirgi Kosmik Yangiliklar va Jonli Telemetriya">📰</button>
+        <button class="action-btn" id="btn-cinema-view" title="3D Kinematik Tomosha (Panellarsiz toza 3D)">🎥</button>
+        <button class="action-btn" id="random-country-btn" title="Kutilmagan tasodifiy davlatga parvoz">🎲</button>
+        <button class="action-btn" id="dock-distance-tool" title="Ikki davlat orasidagi masofani o'lchash">📏</button>
+      </div>
+    </div>
+
+    <!-- 2-qator: Sayyoralar Navigatsiyasi -->
+    <nav class="planets-nav-bar" id="planets-nav-bar">
+      <button class="planet-tab-btn" data-planet="sun">☀️ <span class="p-tab-name">Quyosh</span></button>
+      <button class="planet-tab-btn" data-planet="mercury">☿ <span class="p-tab-name">Merkuriy</span></button>
+      <button class="planet-tab-btn" data-planet="venus">♀ <span class="p-tab-name">Venera</span></button>
+      <button class="planet-tab-btn active" data-planet="earth">🌍 <span class="p-tab-name">Yer</span></button>
+      <button class="planet-tab-btn" data-planet="moon">🌕 <span class="p-tab-name">Oy</span></button>
+      <button class="planet-tab-btn" data-planet="mars">♂ <span class="p-tab-name">Mars</span></button>
+      <button class="planet-tab-btn" data-planet="jupiter">♃ <span class="p-tab-name">Yupiter</span></button>
+      <button class="planet-tab-btn" data-planet="saturn">♄ <span class="p-tab-name">Saturn</span></button>
+      <button class="planet-tab-btn" data-planet="uranus">♅ <span class="p-tab-name">Uran</span></button>
+      <button class="planet-tab-btn" data-planet="neptune">♆ <span class="p-tab-name">Neptun</span></button>
+      <button class="planet-tab-btn" data-planet="pluto">♇ <span class="p-tab-name">Pluton</span></button>
+    </nav>
+  </header>
+
+  <!-- SAYYORA HAQIDA BOY ILMIY HUD -->
+  <aside class="planet-drawer" id="planet-drawer">
+    <div class="planet-hero">
+      <div class="planet-title-wrap">
+        <h2 id="p-drawer-name">🪐 Mars</h2>
+        <span class="planet-type-badge" id="p-drawer-type">Qizil sayyora</span>
+      </div>
+      <div class="drawer-ctrl-btns">
+        <button class="drawer-min-btn" id="planet-drawer-min-btn" title="Kichraytirish / 3D Modelni Ko'rish">👁️ 3D</button>
+        <button class="drawer-close" id="planet-drawer-close-btn" title="Yopish">✕</button>
+      </div>
+    </div>
+
+    <div class="drawer-content">
+      <!-- BUGUNGI JONLI TELEMETRIYA -->
+      <div class="live-weather-card" style="padding:10px 12px;">
+        <div class="live-card-top">
+          <span class="live-badge">
+            <span class="live-pulse"></span>
+            <span id="p-lbl-live-title">Bugungi Jonli Holat</span>
+          </span>
+          <span class="live-clock-display" id="p-drawer-live-clock">--:--:--</span>
+        </div>
+        <div class="live-planet-meta">
+          <div>📡 <span id="p-drawer-extra-label">Yorug'lik vaqti</span>: <strong id="p-drawer-extra-val">—</strong></div>
+          <div>☀️ <span id="p-lbl-solar-wind">Quyosh shamoli</span>: <strong id="p-drawer-solar-wind" class="accent-gold">—</strong></div>
+        </div>
+      </div>
+
+      <!-- Ob-havo & Iqlim Kartasi -->
+      <div class="info-block info-block-warm">
+        <h4 id="p-lbl-weather-title">🌡️ Ob-havo va Harorat Holati</h4>
+        <div class="stats-grid" style="margin: 6px 0;">
+          <div class="stat-card">
+            <div class="stat-label" id="p-lbl-avg-temp">O'rtacha Harorat</div>
+            <div class="stat-val" id="p-drawer-avg-temp">-63°C</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label" id="p-lbl-wind">Shamol Tezligi</div>
+            <div class="stat-val" id="p-drawer-wind">40 km/soat</div>
+          </div>
+          <div class="stat-card" style="grid-column: span 2;">
+            <div class="stat-label" id="p-lbl-temp-range">Min / Max Harorat</div>
+            <div class="stat-val" id="p-drawer-temp-range">—</div>
+          </div>
+        </div>
+        <p id="p-drawer-climate" class="info-paragraph">—</p>
+        <div class="atmo-row">
+          <strong id="p-lbl-atmo">Atmosfera tarkibi:</strong> <span id="p-drawer-atmo">—</span>
+        </div>
+      </div>
+
+      <!-- Yerdagi Vaqt Bilan Solishtirish -->
+      <div class="time-compare-box">
+        <h4 id="p-lbl-time-title">⏳ Yerdagi Vaqt Bilan Solishtirish</h4>
+        <div class="time-compare-grid">
+          <div class="time-stat">
+            <span id="p-lbl-day-len">1 Sutkasi (Kun):</span>
+            <strong id="p-drawer-day">24 soat 37 daq</strong>
+          </div>
+          <div class="time-stat">
+            <span id="p-lbl-year-len">1 Yili (Davomiyligi):</span>
+            <strong id="p-drawer-year">687 Yer kuni</strong>
+          </div>
+        </div>
+        <p id="p-drawer-day-compare" class="info-subtext">—</p>
+      </div>
+
+      <!-- Vazn va Yosh Kalkulyatori -->
+      <div class="weight-calc-box">
+        <h4 id="p-lbl-calc-title">⚖️ Vazn va 🎂 Yosh Kalkulyatori</h4>
+        <div class="calc-grid-2">
+          <div>
+            <label class="calc-label" for="weight-calc-input" id="p-lbl-your-weight">Vazningiz (kg):</label>
+            <input type="number" class="weight-input" id="weight-calc-input" value="70" min="1" max="500">
+          </div>
+          <div>
+            <label class="calc-label" for="age-calc-input" id="p-lbl-your-age">Yoshingiz (yil):</label>
+            <input type="number" class="weight-input" id="age-calc-input" value="20" min="1" max="120">
+          </div>
+        </div>
+        <div class="calc-results-row">
+          <div class="weight-result"><span id="p-lbl-weight-res">Vazningiz:</span> <strong id="weight-calc-val">26.6 kg</strong></div>
+          <div class="weight-result"><span id="p-lbl-age-res">Yoshingiz:</span> <strong id="age-calc-val">10.6 yil</strong></div>
+        </div>
+      </div>
+
+      <!-- Masofa va Kengaytirilgan Fizik Parametrlar -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label" id="p-lbl-dist-sun">📏 Quyoshgacha Masofa</div>
+          <div class="stat-val" id="p-drawer-dist-sun">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="p-lbl-dist-earth">📏 Yergacha Masofa</div>
+          <div class="stat-val" id="p-drawer-dist-earth">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="p-lbl-diameter">🔵 Diametri</div>
+          <div class="stat-val" id="p-drawer-diameter">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="p-lbl-orbital-speed">🚀 Orbital Tezligi</div>
+          <div class="stat-val" id="p-drawer-orbital-speed">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="p-lbl-escape-vel">🛸 Kosmik Tezlik</div>
+          <div class="stat-val" id="p-drawer-escape-vel">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="p-lbl-axial-tilt">🧭 O'q Qiyaligi</div>
+          <div class="stat-val" id="p-drawer-axial-tilt">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="p-lbl-moons">🛰️ Tabiiy Yo'ldoshlar</div>
+          <div class="stat-val" id="p-drawer-moons">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="p-lbl-gravity">⚖️ Gravitatsiya</div>
+          <div class="stat-val" id="p-drawer-gravity">—</div>
+        </div>
+      </div>
+
+      <!-- Ichki Tuzilishi & Kosmik Missiyalar & Kashfiyot -->
+      <div class="info-block">
+        <h4 id="p-lbl-structure-title">🪨 Ichki Tuzilishi</h4>
+        <p id="p-drawer-structure">—</p>
+      </div>
+
+      <div class="info-block">
+        <h4 id="p-lbl-missions-title">🚀 Kosmik Missiyalar</h4>
+        <p id="p-drawer-missions">—</p>
+      </div>
+
+      <div class="info-block">
+        <h4 id="p-lbl-discovery-title">🔭 Kashfiyot Tarixi</h4>
+        <p id="p-drawer-discovery">—</p>
+      </div>
+
+      <!-- Qiziqarli Fakt -->
+      <div class="info-block">
+        <h4 id="p-lbl-fact-title">💡 Hayratlanarli Ilmiy Fakt</h4>
+        <p id="p-drawer-fact">—</p>
+      </div>
+
+      <!-- Oxirgi Kosmik Yangiliklar -->
+      <div class="info-block info-block-cyan">
+        <h4 id="p-lbl-news-title">📰 Oxirgi Yangiliklar (Jonli)</h4>
+        <div class="news-mini-list" id="p-drawer-news">
+          <span class="muted-small">Yangiliklar yuklanmoqda...</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 2-REJIM UCHUN: CHAP TOMON PANELI -->
+  <aside class="side-panel" id="side-panel">
+    <div class="panel-header">
+      <h3 class="panel-title"><span>📋</span> <span id="catalog-title-text">Dunyo Davlatlari Katalogi</span></h3>
+      <button class="close-btn" id="panel-close-btn" title="Yopish">✕</button>
+    </div>
+
+    <div class="search-box-wrap">
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="text" id="country-search-input" placeholder="Davlat yoki poytaxt nomini yozing..." autocomplete="off">
+      </div>
+    </div>
+
+    <div class="continent-tabs" id="continent-tabs"></div>
+
+    <div class="filter-tabs">
+      <button class="filter-btn active" data-sort="name" id="sort-btn-name">Alifbo A-Z</button>
+      <button class="filter-btn" data-sort="pop" id="sort-btn-pop">👥 Aholi soni</button>
+      <button class="filter-btn" data-sort="area" id="sort-btn-area">📏 Maydoni</button>
+    </div>
+
+    <div class="country-list" id="country-list"></div>
+  </aside>
+
+  <!-- O'NG TOMON: TANLANGAN DAVLAT HAQIDA BOY MA'LUMOT -->
+  <aside class="country-drawer" id="country-drawer">
+    <div class="drawer-hero">
+      <button class="drawer-close" id="drawer-close-btn" title="Yopish">✕</button>
+      <div class="drawer-flag-title">
+        <img src="" alt="Bayroq" class="drawer-flag-img" id="drawer-flag">
+        <div class="drawer-names">
+          <h2 id="drawer-name">Davlat nomi</h2>
+          <span id="drawer-en-name">English Name • Region</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-content">
+      <!-- JONLI REAL-VAQT VA OB-HAVO WIDGETI -->
+      <div class="live-weather-card">
+        <div class="live-card-top">
+          <span class="live-badge">
+            <span class="live-pulse"></span>
+            <span id="country-live-status">Jonli Real-Vaqt</span>
+          </span>
+          <span class="live-clock-display" id="country-live-clock">--:--:--</span>
+        </div>
+        <div class="live-weather-body">
+          <div class="weather-temp-wrap">
+            <span class="weather-icon-large" id="country-weather-icon">☀️</span>
+            <div>
+              <div class="weather-temp-val" id="country-weather-temp">Yuklanmoqda...</div>
+              <div class="weather-desc-text" id="country-weather-desc">Ob-havo aniqlanmoqda</div>
+              <div class="weather-submeta" id="country-weather-feels"></div>
+            </div>
+          </div>
+          <div class="weather-meta-wrap">
+            <div>💨 <span id="c-lbl-wind">Shamol</span>: <span id="country-weather-wind">—</span></div>
+            <div>💧 <span id="c-lbl-humidity">Namlik</span>: <span id="country-weather-humidity">—</span></div>
+            <div>🧭 <span id="c-lbl-pressure">Bosim</span>: <span id="country-weather-pressure">—</span></div>
+          </div>
+        </div>
+        <div class="sun-times-bar" id="country-weather-sun">
+          <span>🌅 <span id="c-lbl-sunrise">Quyosh chiqishi</span>: <strong id="country-sunrise-val">—</strong></span>
+          <span>🌇 <span id="c-lbl-sunset">Botishi</span>: <strong id="country-sunset-val">—</strong></span>
+        </div>
+      </div>
+
+      <!-- Asosiy Metrikalar Grid -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label" id="c-lbl-capital">🏛️ Poytaxt</div>
+          <div class="stat-val" id="drawer-capital">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="c-lbl-pop">👥 Aholisi</div>
+          <div class="stat-val" id="drawer-population">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="c-lbl-area">📏 Umumiy Maydon</div>
+          <div class="stat-val" id="drawer-area">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="c-lbl-density">🏙️ Aholi Zichligi</div>
+          <div class="stat-val" id="drawer-density">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="c-lbl-currency">💰 Valyutasi</div>
+          <div class="stat-val" id="drawer-currency">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="c-lbl-language">🗣️ Rasmiy Til</div>
+          <div class="stat-val" id="drawer-language">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="c-lbl-timezone">🕒 Vaqt Mintaqasi</div>
+          <div class="stat-val" id="drawer-timezone">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="c-lbl-code-domain">📞 Kod & Domen</div>
+          <div class="stat-val" id="drawer-code-domain">—</div>
+        </div>
+        <div class="stat-card" style="grid-column: span 2;">
+          <div class="stat-label" id="c-lbl-dist-tashkent">✈️ Toshkentdan Masofa</div>
+          <div class="stat-val" id="drawer-tashkent-dist">—</div>
+        </div>
+      </div>
+
+      <div class="info-block">
+        <h4 id="c-lbl-famous-title">🌟 Nimalari bilan mashhur</h4>
+        <p id="drawer-famous">—</p>
+      </div>
+
+      <div class="info-block">
+        <h4 id="c-lbl-fact-title">💡 Qiziqarli Fakt</h4>
+        <p id="drawer-fact">—</p>
+      </div>
+
+      <div class="info-block">
+        <h4 id="c-lbl-neighbors-title">🗺️ Qo'shni Davlatlar</h4>
+        <div class="neighbors-tags" id="drawer-neighbors"></div>
+      </div>
+
+      <div class="drawer-actions">
+        <button class="primary-btn" id="drawer-fly-btn">
+          <span>🚀</span> <span id="c-lbl-fly-btn">3D Globusda Yaqinlashtirish</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 3-REJIM UCHUN: GEOGRAFIK VIKTORINA MODALI -->
+  <section class="quiz-panel" id="quiz-panel">
+    <div class="quiz-header">
+      <h3 id="quiz-title-text" style="display:flex; align-items:center; gap:8px;">🎯 Geografiya Viktorinasi</h3>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="quiz-score-badge" id="quiz-score-badge">Ball: 0</span>
+        <button class="close-btn" id="quiz-close-btn">✕</button>
+      </div>
+    </div>
+
+    <div class="quiz-card">
+      <div class="quiz-flag-display" id="quiz-flag-display">🇺🇿</div>
+      <p class="quiz-question" id="quiz-question">Ushbu bayroq qaysi davlatga tegishli?</p>
+      <div class="quiz-options" id="quiz-options"></div>
+    </div>
+  </section>
+
+  <!-- OXIRGI YANGILIKLAR VA JONLI TELEMETRIYA MODALI -->
+  <section class="news-modal" id="news-modal">
+    <div class="quiz-header" style="margin-bottom:10px;">
+      <h3 style="display:flex; align-items:center; gap:8px; font-size:15px;">
+        <span class="live-pulse"></span> <span id="news-modal-title-text">Oxirgi Yangiliklar va Jonli Holat</span>
+      </h3>
+      <button class="close-btn" id="news-close-btn">✕</button>
+    </div>
+
+    <div class="live-telemetry-grid">
+      <div class="stat-card">
+        <div class="stat-label" id="news-lbl-tashkent">🕒 Toshkent Jonli</div>
+        <div class="stat-val" id="news-tashkent-live">Yuklanmoqda...</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label" id="news-lbl-solar-wind">☀️ Quyosh Shamoli (NOAA)</div>
+        <div class="stat-val" id="news-solar-wind">Yuklanmoqda...</div>
+      </div>
+      <div class="stat-card" style="grid-column: span 2; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div class="stat-label" id="news-lbl-iss">🛰️ Xalqaro Kosmik Stansiya (ISS) Jonli</div>
+          <div class="stat-val" id="news-iss-val" style="font-size:12px;">Aniqlanmoqda...</div>
+        </div>
+        <button class="drawer-min-btn" id="btn-fly-iss" title="3D Globusda ISS o'rniga uchish">🚀 ISS ga uchish</button>
+      </div>
+    </div>
+
+    <h4 class="news-feed-heading" id="news-feed-heading">
+      📰 Koinot va Sayyoralar Bo'yicha Oxirgi Yangiliklar
+    </h4>
+    <div class="news-feed-list" id="news-feed-list">
+      <div class="muted-center">Yangiliklar yuklanmoqda...</div>
+    </div>
+  </section>
+
+  <!-- MASOFA KALKULYATORI MODALI -->
+  <div class="distance-modal" id="distance-modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h4 class="dist-modal-title">
+        <span>📏</span> <span id="dist-title-text">Masofa Kalkulyatori</span>
+      </h4>
+      <button class="close-btn" id="distance-close-btn" style="font-size:14px;">✕</button>
+    </div>
+    
+    <div class="distance-selects">
+      <select class="custom-select" id="dist-country-a"></select>
+      <span class="dist-arrow">⟷</span>
+      <select class="custom-select" id="dist-country-b"></select>
+    </div>
+
+    <div class="distance-result">
+      <span id="dist-lbl-prefix">Orasidagi masofa:</span> <span id="distance-val" class="accent-gold">0 km</span>
+    </div>
+  </div>
+
+  <!-- PASTKI BOSHQARUV PANELI -->
+  <footer class="bottom-dock">
+    <div class="dock-group">
+      <button class="dock-btn active" id="dock-toggle-clouds">☁️ Bulutlar</button>
+      <button class="dock-btn active" id="dock-auto-rotate">🔄 Aylanish</button>
+      <div class="speed-slider-wrap">
+        <span id="dock-lbl-speed">Tezlik:</span>
+        <input type="range" class="speed-slider" id="rotate-speed-slider" min="0.1" max="2.0" step="0.1" value="0.5">
+      </div>
+    </div>
+
+    <div class="dock-divider" id="dock-divider-1"></div>
+
+    <div class="dock-group" id="dock-earth-themes">
+      <button class="dock-btn theme-btn active" data-theme="satellite" id="dock-btn-real">🛰️ Real Yer</button>
+      <button class="dock-btn theme-btn" data-theme="night" id="dock-btn-night">🌃 Tungi Chiroqlar</button>
+      <button class="dock-btn theme-btn" data-theme="topo" id="dock-btn-topo">🗺️ Relyef</button>
+    </div>
+
+    <div class="dock-divider" id="dock-divider-2"></div>
+
+    <div class="dock-group">
+      <button class="dock-btn active" id="dock-toggle-arcs">✈️ Parvozlar</button>
+      <button class="dock-btn active" id="dock-toggle-sound">🔊</button>
+    </div>
+  </footer>
+
+  <!-- Dastur Skriptlari -->
+  <script src="data/countries.js"></script>
+  <script src="data/planets.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/globe.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
